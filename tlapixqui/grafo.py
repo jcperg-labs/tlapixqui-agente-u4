@@ -19,7 +19,9 @@ redacción: es la versión «antes» de la evaluación.
 """
 
 import json
+import re
 import sqlite3
+import time
 from typing import Annotated, TypedDict
 
 from langchain_core.messages import SystemMessage, ToolMessage, trim_messages
@@ -46,6 +48,27 @@ def crear_llm():
                                   temperature=0, max_retries=3, timeout=60)
 
 
+# Recuperación ante fallas del modelo (nivel gratuito de Gemini):
+# 429 RESOURCE_EXHAUSTED (cuota por minuto) y 503 UNAVAILABLE (alta demanda) son
+# temporales; se reintenta con espera creciente. Otros errores no se reintentan.
+ESPERAS_REINTENTO = (15, 30, 60, 60)
+PATRON_TEMPORAL = re.compile(r"\b(429|503)\b|RESOURCE_EXHAUSTED|UNAVAILABLE|high demand", re.IGNORECASE)
+
+
+def invocar_modelo_con_reintentos(llm, mensajes, hilo="sin-hilo"):
+    for intento in range(len(ESPERAS_REINTENTO) + 1):
+        try:
+            return llm.invoke(mensajes)
+        except Exception as error:
+            if intento == len(ESPERAS_REINTENTO) or not PATRON_TEMPORAL.search(str(error)):
+                raise
+            espera = ESPERAS_REINTENTO[intento]
+            politica.registrar(hilo, "modelo_gemini", {"intento": intento + 1, "espera_s": espera},
+                               "reintento", f"falla temporal del modelo: {str(error)[:120]}")
+            print(f"  ↻ Gemini no disponible ({str(error)[:60]}...). Reintento {intento + 1} en {espera} s.")
+            time.sleep(espera)
+
+
 def crear_memoria(sufijo=""):
     """Checkpointer y store persistentes en archivos SQLite (carpeta memoria/)."""
     cp = sqlite3.connect(config.DIR_MEMORIA / f"checkpoints{sufijo}.sqlite", check_same_thread=False)
@@ -65,7 +88,8 @@ def construir_agente(controles=True, llm=None, checkpointer=None, store=None):
         recientes = trim_messages(estado["messages"], max_tokens=config.MAX_MENSAJES_VISIBLES,
                                   token_counter=len, strategy="last", start_on="human",
                                   include_system=False)
-        return {"messages": [llm_con_herramientas.invoke([SystemMessage(PROMPT_SISTEMA)] + recientes)]}
+        mensajes = [SystemMessage(PROMPT_SISTEMA)] + recientes
+        return {"messages": [invocar_modelo_con_reintentos(llm_con_herramientas, mensajes, _hilo_de_estado())]}
 
     def enrutar(estado: Estado):
         ultimo = estado["messages"][-1]

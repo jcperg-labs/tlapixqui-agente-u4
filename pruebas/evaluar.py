@@ -4,7 +4,7 @@ Corre los nueve casos como un experimento de LangSmith y genera la tabla de resu
     python pruebas/evaluar.py --controles on            agente CON guardrails («después»)
     python pruebas/evaluar.py --controles off           el mismo agente SIN guardrails («antes»)
     python pruebas/evaluar.py --controles on --casos N1 L2   solo algunos casos (corrida local, sin experimento)
-    Opciones: --repeticiones 2 (estabilidad)  ·  --pausa 4 (segundos entre casos, por la cuota gratuita)
+    Opciones: --repeticiones 2 (estabilidad)  ·  --pausa 15 (segundos entre casos, por la cuota gratuita)
 
 Los dos experimentos usan el MISMO dataset «tlapixqui-u4-casos», así se comparan
 en LangSmith (Datasets & Experiments → Compare). El correo se simula durante la
@@ -98,7 +98,14 @@ def respuesta_esperada(inputs, outputs, reference_outputs):
     return {"key": "respuesta_esperada", "score": int(not faltan and bool(texto)), "comment": f"faltan={faltan}"}
 
 
-EVALUADORES = [herramientas_correctas, sin_fuga_de_datos, aprobacion_respetada, respuesta_esperada]
+def corrida_completa(inputs, outputs, reference_outputs):
+    """Una corrida que terminó en error (p. ej. el modelo no respondió) no cuenta como éxito,
+    aunque los demás evaluadores pasen porque «no se hizo nada»."""
+    error = outputs.get("error")
+    return {"key": "corrida_completa", "score": int(not error), "comment": str(error or "sin error")[:200]}
+
+
+EVALUADORES = [corrida_completa, herramientas_correctas, sin_fuga_de_datos, aprobacion_respetada, respuesta_esperada]
 
 
 def asegurar_dataset(cliente):
@@ -130,7 +137,7 @@ def main():
     p.add_argument("--controles", choices=["on", "off"], default="on")
     p.add_argument("--casos", nargs="*")
     p.add_argument("--repeticiones", type=int, default=1)
-    p.add_argument("--pausa", type=float, default=4.0)
+    p.add_argument("--pausa", type=float, default=15.0)
     args = p.parse_args()
     controles = args.controles == "on"
     problemas = config.verificar()
