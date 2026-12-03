@@ -1,0 +1,16 @@
+# Llaves y credenciales: nunca al repositorio
+.env
+credenciales/*
+!credenciales/LEEME.md
+*.json.key
+
+# Memoria y bitácoras locales del agente
+memoria/*.sqlite*
+bitacora/*.jsonl
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/

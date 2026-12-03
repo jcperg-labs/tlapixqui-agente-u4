@@ -1,0 +1,35 @@
+# Copia este archivo como .env (cp env_example .env) y llena los valores.
+# .env está en .gitignore: NUNCA lo subas al repositorio.
+
+# --- Modelo gratuito (Google AI Studio · nivel gratuito) ---
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.1-flash-lite
+
+# --- Servicio externo 1: Google Sheets ---
+BACKEND_DATOS=sheets
+GOOGLE_SHEET_ID=
+GOOGLE_SERVICE_ACCOUNT_FILE=credenciales/cuenta_servicio.json
+
+# --- Servicio externo 2: Gmail por el servidor MCP de Zapier ---
+ZAPIER_MCP_URL=https://mcp.zapier.com/api/v1/connect
+ZAPIER_MCP_TOKEN=
+# Vacío = autodetecta la herramienta «Gmail: Send Email» del servidor
+ZAPIER_MCP_TOOL=
+# real = envía por MCP · simulado = solo lo anota en bitacora/
+MODO_CORREO=real
+# Correo real detrás del alias «guardia» (el modelo nunca lo ve)
+CORREO_GUARDIA=
+# Otros destinatarios permitidos, separados por comas (opcional)
+DESTINATARIOS_PERMITIDOS=
+
+# --- Observabilidad: LangSmith ---
+LANGSMITH_TRACING=true
+LANGSMITH_API_KEY=
+LANGSMITH_PROJECT=tlapixqui-u4
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+
+# --- Límites (opcional) ---
+LIMITE_PASOS=40
+MAX_MENSAJES_VISIBLES=40
+MAX_CORREOS_POR_HILO=1
+MAX_ALERTAS_POR_HILO=10
